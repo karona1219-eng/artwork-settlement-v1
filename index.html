@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>美工合作结算系统</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f6f6f4;--paper:#fff;--ink:#20211f;--muted:#858780;--line:#e9e9e5;--accent:#252722;--soft:#f0f1ed;--danger:#b44343}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;background:var(--ink);color:white;border-radius:9px;padding:9px 14px}button.secondary{background:white;color:var(--ink);border:1px solid var(--line)}button.danger{background:#fff;color:var(--danger);border:1px solid #eedada}button:disabled{opacity:.45;cursor:not-allowed}
+input,textarea,select{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);outline:none}input:focus,textarea:focus,select:focus{border-color:#92968b}
+.wrap{max-width:1180px;margin:auto;padding:28px 22px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:25px}.brand{font-size:19px;font-weight:650;letter-spacing:-.5px}.brand small{display:block;font-size:11px;color:var(--muted);font-weight:400;letter-spacing:1.5px}
+nav{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 24px}nav button{background:transparent;color:#65675f;border:1px solid transparent}nav button.active{background:#242620;color:#fff}
+h1{font-size:25px;letter-spacing:-.8px;margin:0 0 5px}h2{font-size:17px;margin:0 0 15px}p.sub{color:var(--muted);margin:0 0 22px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.stat,.panel{background:var(--paper);border:1px solid var(--line);border-radius:13px;padding:17px}.stat label{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:24px;margin-top:7px;font-weight:650}
+.panel{margin-bottom:14px}.row{display:flex;gap:10px;align-items:center}.between{justify-content:space-between}.actions{display:flex;gap:8px;flex-wrap:wrap}.muted{color:var(--muted)}.small{font-size:12px}.field{margin:10px 0}.field label{display:block;font-size:12px;color:#66695f;margin-bottom:5px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);vertical-align:middle}th{font-size:12px;color:var(--muted);font-weight:500}td input{max-width:160px;padding:7px 8px}.num{text-align:right;font-variant-numeric:tabular-nums}.right{text-align:right}.tag{font-size:11px;padding:3px 7px;border-radius:20px;background:var(--soft);color:#686b62}
+.modalbg{position:fixed;inset:0;background:#17181266;display:none;align-items:center;justify-content:center;padding:16px;z-index:10}.modal{background:white;border-radius:15px;padding:22px;width:min(480px,100%);max-height:90vh;overflow:auto}.modal h2{margin-bottom:12px}
+.login{min-height:100vh;display:grid;place-items:center;padding:20px}.loginbox{width:min(390px,100%);background:white;border:1px solid var(--line);border-radius:17px;padding:28px}.loginbox h1{font-size:23px}.loginbox .field{margin:14px 0}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:9px;display:none;z-index:20;max-width:90%;box-shadow:0 6px 25px #0002}
+.monthbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:15px}.monthbar input{width:auto}.artisthead{background:#f7f7f4;font-weight:650}.empty{padding:25px;text-align:center;color:var(--muted)}
+@media(max-width:760px){.wrap{padding:18px 13px}.grid{grid-template-columns:repeat(2,1fr)}.stat{padding:13px}.stat strong{font-size:20px}.top{align-items:flex-start}.panel{padding:13px;overflow-x:auto}table{min-width:620px}nav{gap:3px}nav button{padding:8px 10px;font-size:12px}.row.mobile-stack{align-items:stretch;flex-direction:column}}
+</style>
+</head>
+<body>
+<div id="login" class="login"><div class="loginbox">
+  <div class="brand">ARTWORK SETTLEMENT<small>美工合作结算系统 · V1.0</small></div>
+  <h1 style="margin-top:28px">登录</h1><p class="sub">使用管理员账号进入系统</p>
+  <form id="loginForm"><div class="field"><label>邮箱</label><input id="email" type="email" autocomplete="username" required></div><div class="field"><label>密码</label><input id="password" type="password" autocomplete="current-password" required></div><button style="width:100%;margin-top:8px">登录</button></form>
+  <p class="small muted" id="loginMsg"></p>
+</div></div>
+<div id="app" hidden>
+<div class="wrap">
+<header class="top"><div class="brand">ARTWORK SETTLEMENT<small>美工合作结算系统 · V1.0</small></div><button class="secondary" id="logout">退出登录</button></header>
+<nav id="nav">
+<button data-page="home" class="active">首页</button><button data-page="artists">美工管理</button><button data-page="artworks">作品管理</button><button data-page="entry">月度录入</button><button data-page="history">历史明细</button><button data-page="settings">系统设置</button>
+</nav>
+<main id="content"></main>
+</div></div>
+<div class="modalbg" id="modalbg"><div class="modal" id="modal"></div></div><div class="toast" id="toast"></div>
+<script>
+const SUPABASE_URL='https://aaoablttvlcikoyeiokt.supabase.co';
+const SUPABASE_KEY='sb_publishable_hxF7kidfa0k4IMAbixiOjA_10hkbPhB';
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const ADMIN_UID='f4073df2-5773-4da9-884f-ec3b9fc578ae';
+let artists=[],artworks=[],sales=[],page='home',month=new Date().toISOString().slice(0,7)+'-01',dirty=false;
+const $=id=>document.getElementById(id), money=n=>'¥'+Number(n||0).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+function toast(s){$('toast').textContent=s;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2600)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showModal(html){$('modal').innerHTML=html;$('modalbg').style.display='flex'}
+function closeModal(){$('modalbg').style.display='none'}
+$('modalbg').addEventListener('click',e=>{if(e.target===$('modalbg'))closeModal()});
+async function loadAll(){
+ const [a,w,s]=await Promise.all([db.from('artists').select('*').is('deleted_at',null).order('created_at'),db.from('artworks').select('*').order('created_at'),db.from('monthly_sales').select('*').order('month')]);
+ for(const r of [a,w,s])if(r.error)throw r.error;
+ artists=a.data;artworks=w.data;sales=s.data;
+}
+function totalFor(ids,m){return sales.filter(x=>ids.includes(x.artwork_id)&&(!m||x.month===m)).reduce((v,x)=>v+Number(x.amount),0)}
+function artistArts(id){return artworks.filter(w=>w.artist_id===id)}
+function go(p){if(dirty&&!confirm('本月有未保存的修改，确定离开吗？'))return;dirty=false;page=p;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));render()}
+$('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b)go(b.dataset.page)});
+async function render(){
+ const c=$('content');
+ try{
+ if(page==='home'){
+ let visibleWorks=artworks.filter(x=>!x.deleted_at),allIds=visibleWorks.map(x=>x.id),sum=totalFor(allIds,month);
+ c.innerHTML=`<h1>经营概览</h1><p class="sub">当前月份：${month.slice(0,7)} · 所有金额按 50% 计算</p>
+ <div class="grid"><div class="stat"><label>本月总销售额</label><strong>${money(sum)}</strong></div><div class="stat"><label>本月总应结款</label><strong>${money(sum*.5)}</strong></div><div class="stat"><label>合作美工人数</label><strong>${artists.length}</strong></div><div class="stat"><label>作品总数</label><strong>${visibleWorks.length}</strong></div></div>
+ <div class="panel"><div class="row between"><h2>美工本月汇总</h2><button id="homeEntry">进入月度录入</button></div>${artists.length?`<table><thead><tr><th>美工</th><th class="num">作品数</th><th class="num">销售额</th><th class="num">应结款</th></tr></thead><tbody>${artists.map(a=>{let ids=artistArts(a.id).map(w=>w.id),v=totalFor(ids,month);return `<tr><td>${esc(a.name)}</td><td class="num">${ids.length}</td><td class="num">${money(v)}</td><td class="num">${money(v*.5)}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">还没有美工档案，先去美工管理新增。</div>'}</div>`;
+ $('homeEntry').onclick=()=>go('entry');
+ }else if(page==='artists'){
+ c.innerHTML=`<div class="row between"><div><h1>美工管理</h1><p class="sub">管理合作美工档案</p></div><button id="addArtist">＋ 新增美工</button></div><div class="panel">${artists.length?`<table><thead><tr><th>姓名</th><th>联系方式</th><th>备注</th><th class="num">作品数</th><th>操作</th></tr></thead><tbody>${artists.map(a=>`<tr><td>${esc(a.name)}</td><td>${esc(a.contact||'—')}</td><td>${esc(a.note||'—')}</td><td class="num">${artistArts(a.id).filter(w=>!w.deleted_at).length}</td><td><div class="actions"><button class="secondary editA" data-id="${a.id}">编辑</button><button class="danger delA" data-id="${a.id}">删除</button></div></td></tr>`).join('')}</tbody></table>`:'<div class="empty">暂无美工档案</div>'}</div>`;
+ $('addArtist').onclick=()=>artistModal();document.querySelectorAll('.editA').forEach(b=>b.onclick=()=>artistModal(b.dataset.id));document.querySelectorAll('.delA').forEach(b=>b.onclick=()=>deleteArtist(b.dataset.id));
+ }else if(page==='artworks'){
+ c.innerHTML=`<div class="row between"><div><h1>作品管理</h1><p class="sub">作品归属创建后不可更改；停用后不参与后续月份录入</p></div><button id="addWork">＋ 新增作品</button></div><div class="panel">${artworks.filter(w=>!w.deleted_at).length?`<table><thead><tr><th>作品名称</th><th>所属美工</th><th>开始月份</th><th>状态</th><th>操作</th></tr></thead><tbody>${artworks.filter(w=>!w.deleted_at).map(w=>`<tr><td>${esc(w.name)}</td><td>${esc(artists.find(a=>a.id===w.artist_id)?.name||'已归档')}</td><td>${w.created_month.slice(0,7)}</td><td><span class="tag">${w.active?'启用':'停用'}</span></td><td><div class="actions"><button class="secondary editW" data-id="${w.id}">编辑</button><button class="secondary toggleW" data-id="${w.id}">${w.active?'停用':'启用'}</button><button class="danger delW" data-id="${w.id}">删除</button></div></td></tr>`).join('')}</tbody></table>`:'<div class="empty">暂无作品</div>'}</div>`;
+ $('addWork').onclick=()=>workModal();document.querySelectorAll('.editW').forEach(b=>b.onclick=()=>workModal(b.dataset.id));document.querySelectorAll('.toggleW').forEach(b=>b.onclick=()=>toggleWork(b.dataset.id));document.querySelectorAll('.delW').forEach(b=>b.onclick=()=>deleteWork(b.dataset.id));
+ }else if(page==='entry'){await renderEntry(c)}
+ else if(page==='history'){await renderHistory(c)}
+ else if(page==='settings'){c.innerHTML=`<h1>系统设置</h1><p class="sub">账号与数据设置</p><div class="panel"><h2>管理员账号</h2><p class="muted">当前使用 Supabase Auth 登录。修改密码请使用下方功能。</p><div class="field"><label>新密码</label><input id="newPass" type="password" minlength="8" placeholder="至少 8 位"></div><button id="changePass">修改密码</button></div><div class="panel"><h2>结算规则</h2><p>所有作品统一按销售额的 <b>50%</b> 计算美工应结款，金额单位人民币（元）。</p><p class="small muted">网页代码更新不会删除 Supabase 中的数据。请勿删除 Supabase 项目或数据库表。</p></div>`;
+ $('changePass').onclick=async()=>{let p=$('newPass').value;if(p.length<8)return toast('密码至少需要 8 位');let {error}=await db.auth.updateUser({password:p});if(error)toast(error.message);else toast('密码修改成功')};
+ }
+ }catch(e){c.innerHTML=`<div class="panel">读取数据失败：${esc(e.message)}<p class="small muted">请检查数据库权限配置。</p></div>`}
+}
+function artistModal(id){let a=artists.find(x=>x.id===id)||{};showModal(`<h2>${id?'编辑美工':'新增美工'}</h2><form id="artistForm"><div class="field"><label>姓名 *</label><input name="name" required value="${esc(a.name||'')}"></div><div class="field"><label>联系方式</label><input name="contact" value="${esc(a.contact||'')}"></div><div class="field"><label>备注</label><textarea name="note" rows="3">${esc(a.note||'')}</textarea></div><div class="actions"><button>保存</button><button type="button" class="secondary" id="cancel">取消</button></div></form>`);
+ $('cancel').onclick=closeModal;$('artistForm').onsubmit=async e=>{e.preventDefault();let f=new FormData(e.target),v={name:f.get('name').trim(),contact:f.get('contact').trim()||null,note:f.get('note').trim()||null};let q=id?db.from('artists').update(v).eq('id',id):db.from('artists').insert(v);let {error}=await q;if(error)return toast(error.message);closeModal();await refresh();toast('美工档案已保存')}}
+async function deleteArtist(id){let a=artists.find(x=>x.id===id),n=artistArts(id).length;if(n)return toast(`该美工还有 ${n} 个作品，请先处理作品后再删除`);if(!confirm(`确定删除美工「${a.name}」？`))return;let {error}=await db.from('artists').update({deleted_at:new Date().toISOString()}).eq('id',id);if(error)return toast(error.message);await refresh();toast('已删除')}
+function workModal(id){let w=artworks.find(x=>x.id===id)||{};showModal(`<h2>${id?'编辑作品':'新增作品'}</h2><form id="workForm"><div class="field"><label>作品名称 *</label><input name="name" required value="${esc(w.name||'')}"></div>${id?'':`<div class="field"><label>所属美工 *</label><select name="artist" required><option value="">请选择</option>${artists.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></div>`}<div class="actions"><button>保存</button><button type="button" class="secondary" id="cancel">取消</button></div></form>`);
+ $('cancel').onclick=closeModal;$('workForm').onsubmit=async e=>{e.preventDefault();let f=new FormData(e.target),v={name:f.get('name').trim()};if(!id){v.artist_id=f.get('artist');v.created_month=new Date().toISOString().slice(0,7)+'-01'}let q=id?db.from('artworks').update(v).eq('id',id):db.from('artworks').insert(v);let {error}=await q;if(error)return toast(error.message);closeModal();await refresh();toast('作品已保存')}}
+async function toggleWork(id){let w=artworks.find(x=>x.id===id),{error}=await db.from('artworks').update({active:!w.active}).eq('id',id);if(error)return toast(error.message);await refresh();toast(w.active?'作品已停用':'作品已启用')}
+async function deleteWork(id){let w=artworks.find(x=>x.id===id),n=sales.filter(s=>s.artwork_id===id).length;if(!confirm(`确定删除作品「${w.name}」？${n?`该作品已有 ${n} 条历史月份记录，系统会保留历史账目并将作品归档。`:'此操作会将作品归档。'}`:'确定删除？'}))return;let {error}=await db.from('artworks').update({deleted_at:new Date().toISOString(),active:false}).eq('id',id);if(error)return toast(error.message);await refresh();toast('作品已归档，历史数据保留')}
+async function renderEntry(c){
+ c.innerHTML=`<h1>月度录入</h1><p class="sub">逐个作品填写当月销售额，点击保存后写入云端。</p><div class="monthbar"><label>录入月份</label><input type="month" id="monthPick" value="${month.slice(0,7)}"><span class="muted small">应结款 = 销售额 × 50%</span></div><div id="entryBody"></div>`;
+ $('monthPick').onchange=async e=>{month=e.target.value+'-01';dirty=false;await renderEntry(c)};
+ const active=artworks.filter(w=>!w.deleted_at&&w.active&&w.created_month<=month);
+ const ids=active.map(w=>w.id),current=sales.filter(s=>s.month===month);
+ c.querySelector('#entryBody').innerHTML=`<div class="grid"><div class="stat"><label>本月销售额</label><strong id="sumSales">¥0.00</strong></div><div class="stat"><label>本月应结款</label><strong id="sumPay">¥0.00</strong></div></div>${artists.map(a=>{let ws=active.filter(w=>w.artist_id===a.id);if(!ws.length)return '';return `<div class="panel"><h2>${esc(a.name)}</h2><table><thead><tr><th>作品</th><th class="num">销售额（元）</th><th class="num">应结款（元）</th></tr></thead><tbody>${ws.map(w=>{let v=current.find(s=>s.artwork_id===w.id)?.amount??0;return `<tr><td>${esc(w.name)}</td><td class="num"><input type="number" min="0" step="0.01" value="${v}" data-work="${w.id}" class="amount"></td><td class="num" id="pay-${w.id}">${money(Number(v)*.5)}</td></tr>`}).join('')}</tbody></table><div class="right small muted">美工小计：<b id="artist-${a.id}">¥0.00</b> 销售额 / <b id="artistpay-${a.id}">¥0.00</b> 应结</div></div>`}).join('')||'<div class="panel empty">本月暂无启用作品</div>'}<div class="actions"><button id="saveMonth">保存本月数据</button><span class="muted small" id="saveHint">修改后记得保存</span></div>`;
+ function calc(){let total=0;artists.forEach(a=>{let sub=0;active.filter(w=>w.artist_id===a.id).forEach(w=>{let el=document.querySelector(`[data-work="${w.id}"]`),v=Math.max(0,Number(el?.value||0));sub+=v;total+=v;$(`pay-${w.id}`).textContent=money(v*.5)});$(`artist-${a.id}`).textContent=money(sub);$(`artistpay-${a.id}`).textContent=money(sub*.5)});$('sumSales').textContent=money(total);$('sumPay').textContent=money(total*.5)}
+ document.querySelectorAll('.amount').forEach(el=>el.oninput=()=>{dirty=true;calc()});calc();
+ $('saveMonth').onclick=async()=>{let rows=[...document.querySelectorAll('.amount')].map(el=>({artwork_id:el.dataset.work,month,amount:Math.max(0,Number(el.value||0))}));let {error}=await db.from('monthly_sales').upsert(rows,{onConflict:'artwork_id,month'});if(error)return toast(error.message);dirty=false;await loadAll();toast('本月数据已保存到云端');$('saveHint').textContent='已保存'};
+}
+async function renderHistory(c){
+ c.innerHTML=`<h1>历史明细</h1><p class="sub">按月份查看销售额与应结款，支持导出 Excel。</p><div class="monthbar"><select id="historyMode"><option value="month">指定月份</option><option value="year">指定年份</option><option value="all">全部月份</option></select><input type="month" id="historyMonth" value="${month.slice(0,7)}"><select id="historyYear">${[...new Set(sales.map(s=>s.month.slice(0,4)))].sort().reverse().map(y=>`<option>${y}</option>`).join('')}</select><button class="secondary" id="exportHistory">导出当前结果</button></div><div id="historyBody"></div>`;
+ const mode=$('historyMode'),mp=$('historyMonth'),yp=$('historyYear');yp.style.display='none';
+ function chosen(){let m=mode.value;return sales.filter(s=>m==='all'||(m==='month'?s.month===mp.value+'-01':s.month.startsWith(yp.value)))}
+ function draw(){let list=chosen(),months=[...new Set(list.map(s=>s.month))].sort().reverse(),body=$('historyBody');let total=list.reduce((v,s)=>v+Number(s.amount),0);body.innerHTML=`<div class="grid"><div class="stat"><label>筛选销售额合计</label><strong>${money(total)}</strong></div><div class="stat"><label>筛选应结款合计</label><strong>${money(total*.5)}</strong></div></div>${months.map(m=>{let ms=list.filter(s=>s.month===m),sum=ms.reduce((v,s)=>v+Number(s.amount),0);return `<div class="panel"><h2>${m.slice(0,7)} <span class="muted small">销售额 ${money(sum)} · 应结 ${money(sum*.5)}</span></h2>${artists.map(a=>{let rows=ms.filter(s=>artworks.some(w=>w.id===s.artwork_id&&w.artist_id===a.id));if(!rows.length)return '';return `<h3 class="small">${esc(a.name)}</h3><table><thead><tr><th>作品</th><th class="num">销售额</th><th class="num">应结款</th></tr></thead><tbody>${rows.map(s=>`<tr><td>${esc(artworks.find(w=>w.id===s.artwork_id)?.name||'已归档作品')}</td><td class="num">${money(s.amount)}</td><td class="num">${money(Number(s.amount)*.5)}</td></tr>`).join('')}</tbody></table>`}).join('')}</div>`}).join('')||'<div class="panel empty">该筛选条件下暂无已保存的销售记录</div>'}`}
+ mode.onchange=()=>{mp.style.display=mode.value==='month'?'':'none';yp.style.display=mode.value==='year'?'':'none';draw()};mp.onchange=draw;yp.onchange=draw;draw();
+ $('exportHistory').onclick=()=>{let list=chosen(),rows=list.map(s=>({月份:s.month.slice(0,7),美工:artists.find(a=>a.id===artworks.find(w=>w.id===s.artwork_id)?.artist_id)?.name||'已归档',作品:artworks.find(w=>w.id===s.artwork_id)?.name||'已归档作品',销售额:Number(s.amount),美工应结:Number(s.amount)*.5}));rows.push({月份:'合计',美工:'',作品:'',销售额:list.reduce((v,s)=>v+Number(s.amount),0),美工应结:list.reduce((v,s)=>v+Number(s.amount)*.5,0)});let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'历史明细');XLSX.writeFile(wb,'美工结算历史明细.xlsx')};
+}
+async function refresh(){await loadAll();await render()}
+$('loginForm').onsubmit=async e=>{e.preventDefault();$('loginMsg').textContent='正在登录…';let {data,error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error){$('loginMsg').textContent=error.message;return}if(data.user.id!==ADMIN_UID){await db.auth.signOut();$('loginMsg').textContent='此账号没有管理员权限';return}await startApp()};
+$('logout').onclick=async()=>{if(dirty&&!confirm('有未保存的修改，仍要退出吗？'))return;await db.auth.signOut();$('app').hidden=true;$('login').style.display='grid'};
+async function startApp(){let {data}=await db.auth.getUser();if(!data.user||data.user.id!==ADMIN_UID){$('app').hidden=true;$('login').style.display='grid';return}try{await loadAll();$('login').style.display='none';$('app').hidden=false;await render()}catch(e){$('loginMsg').textContent='读取数据库失败：'+e.message;$('login').style.display='grid'}}
+db.auth.getSession().then(({data})=>{if(data.session)startApp()});
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
+</script>
+</body></html>
